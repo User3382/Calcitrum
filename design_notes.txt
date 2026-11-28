@@ -1,0 +1,544 @@
+CHAPTEH ROGUELIKE - DESIGN NOTES
+(game name not decided yet - "CHAPTEH" is a placeholder)
+
+=== NAME IDEA: CALCITRUM (maybe) ===
+From Latin "calcitrare" = to kick (same root as "recalcitrant" = kicking back)
++ unique, searchable, sounds like an old roguelike artifact
+- some people may think "calcium"
+Short version for logo/icon: "CALCI"
+Trailer still says CHAPTEH - not swapped yet (9 letters, title needs shrinking)
+Vibe: Shotgun King / Balatro - roguelike, upgrade synergies
+Trailer: chapteh_trailer.html (same folder)
+
+
+=== GAME MODES (using BOTH) ===
+1. TIMER MODE - reach the kick target before time runs out
+   ("20 kicks in 30 seconds"), unlimited jumps but each costs energy.
+   Full details under "A LEVEL" below.
+2. LIMITED JUMPS MODE - no timer, a set number of jumps
+   ("300 points in 15 jumps"), leftover jumps -> coins (Balatro hands style)
+OPEN: pick the mode at the menu, or mix both in one run (different levels)?
+
+
+=== TIMER MODE - END-OF-ROUND RESULT ANIMATION (plan, 2026-10-30) ===
+Your idea: when the timer hits 0, DRAG the required points and your
+points into the middle and put a symbol between them:
+    12  ?  6        (required  ?  your points)
+  - didn't make it  -> lose screen
+  - exactly made it -> green "you did it" screen
+  - beat it         -> a cooler win screen
+
+Notes from Claude:
+  - Exactly equal will be RARE (band points jump 1-5 per kick), so
+    "win" should mean AT LEAST the target (>=).
+  - Symbols:  kickcount < required  ->  "<"  (lose - shows you were SHORT)
+              kickcount == required ->  "="  (win)
+              kickcount > required  ->  ">"  (cool win)
+    "<" reads better than the not-equal sign, and mirrors ">" nicely.
+  - Press Start 2P DOES have the not-equal sign (checked the font file),
+    so either "<" or the not-equal sign works for the lose screen.
+    Save main.lua as UTF-8 if you type the sign straight into the code.
+  - The sliding = same t maths as the wall fade, but for positions:
+        x = startx*(1-t) + endx*t
+  - Build order: 1) show the right symbol  2) then add the sliding.
+
+
+=== SCROLL RESULT SCREEN (your idea, 2026-11-02) ===
+Replaces the plain result text. Order:
+  1. Ancient scroll opens (game frozen behind it)
+  2. Kickcount and required kicks are dragged onto it
+     (you'll print these on it later; the comparison finishes here)
+  3. Large "CLEAR", maybe animated
+  4. Smaller "press E to continue"
+
+Notes from Claude:
+  - Plays when the round ENDS, not the moment you reach the target.
+  - Keep it about 2-3 seconds, and let E skip it (seen every level).
+  - Opening and dragging = same t maths as the wall fade.
+  - Suggested drop/cash-out rules (not decided yet): drop before target = -3 sec,
+    target reached = quick CLEARED flash in play, drop after = lose the bonus.
+  - OPEN: does losing use the same scroll, without the CLEAR?
+
+
+=== RUN STRUCTURE ===
+Round 1 = a NORMAL level with NO upgrade pick before it.
+  Why: picks only come after you've played a round, so you can't
+  restart over and over hunting for a good start. (Shotgun King does this.)
+After that: clear level -> results -> shop -> pick upgrade -> next level
+Every few levels = BOSS level
+
+
+=== A LEVEL ===
+Goal: reach the kickcount target before the timer runs out
+  e.g. "20 kicks in 30 seconds"
+Jumps are unlimited, but every jump costs ENERGY
+  -> energy is the real limit (spam jumps = tired = slow = drop)
+Hit the target -> level doesn't end yet -> "CLEARED! press E to cash out"
+  keep kicking for extra kicks, but a drop loses the bonus (push your luck)
+
+OPEN: what happens when the chapteh hits the ground?
+  a) lose 3 seconds   b) kickcount resets to 0   c) lose the level
+  DECIDED 2026-11-16: HEARTS + DANGER SAVE (see MERCY / HEALTH REWORK below).
+  3 hearts. Chapteh falls low -> slow-mo + focus -> press Q = spend 1 heart
+  and restart. Miss Q = WHOLE RUN ENDS. hp carries across rounds
+  (reset only on new run). Next: one heal source (streak heal = easiest).
+  TIMER (decided 2026-11-16): time is NOT a way to lose any more. Round ends
+  when you hit the target. Timer counts UP = fast-clear bonus only.
+  Time-related stuff comes from UPGRADES only (e.g. longer fast-clear window,
+  slow-mo).
+
+
+=== PICKING AN UPGRADE ===
+Pick 1 of 3 cards
+Each card shows BOTH the buff AND what the next level will be
+  -> pick to build combos, or dodge levels that break your build
+Harder next level = more coins (otherwise everyone picks the easy one)
+Some levels counter builds on purpose
+  e.g. GROUNDED = no charged kicks this level
+
+Level types:
+  CALM      - no wind, low target
+  GALE      - wind x2
+  HEAVY     - chapteh falls fast (but more kicks fit in the time!)
+  EXHAUSTED - energy regen halved
+  SQUEEZE   - walls move inward
+  GROUNDED  - charged kicks disabled
+
+OPEN: boss level - chosen, or a fixed boss you see from the start of the round?
+
+
+=== RESULTS SCREEN ===
+Extra kicks (over the target) -> choose:
+  BANK IT   -> next level starts with those kicks (kickcount = banked)
+  CASH OUT  -> go to COIN RUSH minigame
+
+
+=== COIN RUSH (minigame) ===
+Gold background, coins fall like chaptehs
+Kick a coin = +1, miss a coin = -1   (go big or go home)
+More extra kicks = more coins drop
+Ideas: coins fall faster near the end, rare gold coin = +3
+Easy to build: a coin = a chapteh with no wind
+
+OPEN: can coins go below 0 (lose coins you already had), or stop at 0?
+
+
+=== COINS ===
+Every level: +1 coin
+Interest: +1 more for every 10 coins you're holding, MAX +3
+  -> full bonus at 30 coins, no point hoarding past that
+  -> spend now (stronger) vs save to 30 (richer later)
+  code: coins = coins + 1 + math.min(3, math.floor(coins / 10))
+
+
+=== SHOP ===
+- Buy upgrade cards
+- Reroll the 3 card choices
+- Swap the next level for a different one
+- TRADE IN: destroy one of your upgrades -> get a RANDOM new one (gamble)
+- THIN THE POOL: ban a card so it never gets offered again (planning)
+- One-use items: Still Air (no wind 1 level), Energy Drink (refill),
+  Second Chance (1 drop doesn't count)
+- Stat boosts: +max energy, walk speed, charge speed
+
+Card rarity: COMMON (gold border) / RARE (red border)
+
+
+=== UPGRADE IDEAS (from trailer, all changeable) ===
+TAILWIND       - wind always blows the chapteh toward you
+                 YOUR TWIST (2026-11-08): Ryoshu gets blown too, same way ->
+                 the wind pushes him AWAY from the chapteh, so you chase it.
+                 Built-in downside, no extra cost needed. Ryoshu should get
+                 a smaller push than the chapteh (e.g. x0.3) or it's useless.
+FEATHERWEIGHT  - chapteh falls 30% slower (trap card on timed levels!)
+SPLIT SHOT     - charged kicks split the chapteh into 3   [RARE]
+RICOCHET       - wall hits launch the chapteh twice as fast
+SECOND WIND    - every kick refills 10 energy             [RARE]
+IRON HEADBAND  - jumping costs no energy
+MAGNET         - coins drift toward you (Coin Rush)
+LUCKY          - more gold coins (Coin Rush)
+CASCADE        - a kick scores its band AND every band below it  [RARE]
+                 (top band = 5+4+3+2+1 = 15). Code = the band-scoring
+                 loop WITHOUT the break.
+BAND BOOST     - one colour band gives extra points
+                 e.g. bands[3].points = bands[3].points + 2
+
+Combo found: SPLIT SHOT + SECOND WIND = 3 chaptehs, energy never runs out
+Combo found: HEAVY level + SECOND WIND = fast kicks without getting tired
+
+
+=== BUILD ORDER ===
+1. Timer + kickcount target (win/lose a level)   <- makes it a real game
+2. Upgrade picks
+3. Coins + shop
+4. Coin Rush minigame
+
+
+=== CHAPTEH SPRITE DESIGN ===
+Real chapteh = heavy BASE + FEATHERS on top (falls base-first)
+Size: 10x10 pixels (or 10x12), matches chapteh.w = 10 * chaptehscale
+  -> collision box stays the same
+Colours: RED feathers (match Ryoshu's headband), GOLD base (keeps current
+  chapteh colour), BLACK outline (same as Ryoshu)
+
+R = red feather, r = dark red, Y = gold base, K = black outline
+  . . R . . . . R . .
+  . R r . . . . r R .
+  . R r R . . R r R .
+  . . R r R R r R . .
+  . . . R r r R . . .
+  . . . . K K . . . .
+  . . K Y Y Y Y K . .
+  . K Y Y Y Y Y Y K .
+  . . K K K K K K . .
+
+Later (juice):
+  1. Rotate so base points the way it's moving (up = feathers trail below)
+  2. 2-frame feather flutter
+  3. 1-2 feather particles pop off on charged kicks
+Tools: Piskel (free, browser) or Aseprite
+
+
+=== TWO PLAYSTYLES (your idea, 2026-11-06) ===
+TILT BOOST (in the game): kicking the chapteh while it's tilted makes the
+  new wind stronger:  windspeed = windspeed * (1 + math.abs(heightwind)/250)
+  head-height kick = up to x1.5, high jumping kick = up to x2
+
+HIGH ROLLER - jump/charge to kick it high -> top bands = big points
+  but: costs energy + big tilt boost = chaotic wind
+  needs: accuracy + energy
+  cards: SECOND WIND, IRON HEADBAND, CASCADE
+
+SAFE KICKER - small kicks at head height -> few points per kick
+  but: needs LOTS of kicks before the timer runs out
+  needs: fast falls (more kicks per second) + calm, forgiving air
+  cards: HEAVY level (secretly good), TAILWIND, Still Air, BAND BOOST on low bands
+
+Shop/card picks decide which style a run becomes.
+
+EARLY GAME = HYBRID (2026-11-06): bands are now 4/3/2/1/1, target stays 15.
+  normal kick peaks in the 2-point band, jump kick reaches the 3-point band
+  normal kicks alone = ~13 in 15s (not enough) -> must mix in jump kicks
+  e.g. 1 + 4x2 + 2x3 = 15. Band points are editable by upgrades later.
+
+
+=== STAGE 2 PLANNING: UPGRADABLE VARIABLES (2026-11-08) ===
+Your order: 1) list variables + tradeoffs  2) special abilities  3) make upgrades
+
+BUILT-IN TRADEOFF (best cards - good AND bad at once):
+  chapteh.gravity (700)  low = higher + easier, but FEWER kicks per round
+                         high = more kicks, less reaction time
+  kick speed (-700)      high = more points per kick, longer airtime, more drift
+  wall positions (2/10, 8/10)  narrow = easier catch, MORE wind flips
+  max wind (250)         calm vs chaos (tilt boost)
+  ground wind floor (0.5), tilt boost (/250)
+  maxcharge (5 s)        bigger charge vs standing still longer
+  jump speed (-700)      meet it higher = more points, stuck in the air longer
+
+PURE BUFFS (need a cost: price, rarity, or a paired downside):
+  chapteh.w/h (30) hitbox, Player.w (118) head width, Player.speed (700)
+  MaxEnergy (100), regen (20 + restime), edrain (10), jump cost (25),
+  charged-kick cost (30), startslacking (20), chargepower (30)
+  settime (14-15), drop grace showtime (1 s), bandh (screenH/5),
+  band points (4/3/2/1/1)
+
+SPECIAL ABILITIES (need new code, not a number): SPLIT SHOT, RICOCHET,
+  CASCADE, TAILWIND, MAGNET  -> plan next
+
+CONNECTIONS (4 chains):
+  HEIGHT: kick speed + jump speed + gravity -> peak height -> band points
+          (peak = speed^2 / (2*gravity) - kick speed is SQUARED)
+          height -> stronger heightwind -> tilt -> tilt boost -> wind chain
+  TIME:   kick speed + gravity -> airtime (2*speed/gravity) -> kicks per round
+          SCORE = points per kick x kicks per round. Higher = fewer kicks.
+  WIND:   max wind + tilt boost + height -> drift. Longer airtime = more drift.
+          Narrow walls = more flips. Fight drift with: Player.speed, hitbox,
+          Player.w, narrow walls.
+  ENERGY: jump/charge/walk costs vs regen + MaxEnergy -> tired ->
+          weaker kicks (height chain) + slower walking (wind chain)
+  COMBO = one card fixes another's downside
+    FEATHERWEIGHT + top-band BAND BOOST, HEAVY + big hitbox,
+    kick speed + Player.speed, jump kicks + SECOND WIND
+  TRAP = two cards make the same downside worse
+    kick speed + max wind up, FEATHERWEIGHT + less time
+
+PLAYER STATS (your list): size (playerscale), speed (Player.speed),
+  energy drain (edrain walk / 25 jump / 30 charge), charge kick power
+  (chargepower), energy (MaxEnergy + regen), kick power (-700 in kick code)
+  maybe add: jump height (-700 jump), charge speed (chargetime + dt)
+  SIZE touches 3 chains: wider = easier catch, taller = kicks from higher
+    (more points) + height wind uses Player.h -> strong, needs a downside
+  KEEP THIS "BUG": jump too early -> chapteh slides off your head and loses
+    all its velocity. It's the skill downside of jump height (mistimed jump =
+    dead kick). Probably the overlap else (velocity = 0) firing because the
+    chapteh isn't above the head line yet. Don't "fix" it.
+  PREP: typed-in numbers can't be upgraded -> make them variables first:
+    Player.kickspeed = 700, Player.jumpcost = 25, Player.chargecost = 30
+
+DESIGN RULE: chapteh physics as close to real life as possible (the game
+  started when you broke your real chapteh). Use "what would a real chapteh
+  do?" as the tiebreaker. Game rules (walls, wind flips, cards) can be game-y.
+  FEATHERS (your real-life version): more feathers = drag (falls slower,
+  use a max fall speed so it feels different from low weight) + catches more
+  wind (drifts more) + steadier (less tilt -> weaker tilt boost).
+  Card idea: BROKEN CHAPTEH (fewer feathers) - a nod to how the game started.
+CHAPTEH STATS (your list): size (chapteh.w/h + chaptehscale),
+  weight (chapteh.gravity), feathers (NEW: chapteh.feathers = 1,
+  wind drift multiplier: chapteh.x - heightwind*chapteh.feathers*dt)
+  heavy + few feathers = fast, barely drifts (safe kicker)
+  light + many feathers = floats high, blown everywhere (high roller)
+  bigger size = reaches walls sooner = more wind flips
+  TRAP: more feathers + high-wind level
+
+GENERAL STATS (your list): windspeed, band points, gravity, tilt boost,
+  wall bounce, + Player.startslacking
+  "gravity" twice: chapteh weight = chapteh.gravity (cards);
+    general gravity = multiplier on BOTH (level types like HEAVY)
+  wall bounce needs a variable: windspeed = -(windspeed) * wallbounce
+    (wallbounce = 1; >1 = RICOCHET, <1 = walls calm it)
+  ALSO (round/level): settime, requiredpoint (difficulty dial), drop grace
+    showtime, bandh, arena width (wall positions), ground wind floor 0.5
+  ALSO (player): regen (20 + restime), jump height (-700), charge speed,
+    maxcharge, zoom (*4 gravity after charged kick)
+
+Stage 2 decided so far: extra kicks -> coins (not time). Coins only counted +
+shown in stage 2; shop/bank/Coin Rush = stage 3.
+Stage 2 build order: 1) round loop (win -> next round, target goes up)
+  2) card screen with fake cards  3) cards actually do things
+Still open: target growth per round, same card twice?, drop rule, lose screen
+
+
+=== YOUR + BROTHER'S IDEAS (paper, 2026-11-09) ===
+MONKEY - every 1 min throws a banana peel; step on it -> screen flips/slips
+  5 sec. + jump height. (Rounds are ~15 s, so "1 min" never fires - use
+  "random chance per second" or "once per round".)
+CLONE - a clone spawns; P1 teleports near left wall, P2 near right wall.
+  Ball 1 above P1, ball 2 anywhere (1/3 or 1/2). Both move with the SAME
+  controls (press left -> both go left).
+TRIPLE TROUBLE - 3 players, 6 balls, same movement as clone. Arena = whole
+  screen. Every jump makes gravity weaker; press X to reset the gravity.
+CASEOH WHEN ANGRY - get bigger (wide rectangle); jumping shakes the screen
+  and makes the ball fall FASTER (the ground-shake pulls it down);
+  DENTS: dent depth = 1/3 of Ryoshu's height. Inside a dent you can't walk
+  out - you must JUMP out. Limit on how many dents.
+  -> costs energy (jump to escape) + kicks from 1/3 lower (fewer points)
+  Code idea: dents = list of {x, w, depth}. Ryoshu's floor = ground.y, or
+  ground.y + depth if he's inside a dent; walking into a dent's edge is
+  blocked unless his feet are above ground.y. dents the ground (dents have a limit).
+ROCKET / PLANET TIME - every round you choose which planet to go to;
+  gravity + arena change per planet. RULE: bigger planet = bigger gravity
+  AND bigger arena. Size order: Moon < Mercury < Mars < Venus < Earth <
+  Neptune < Saturn < Sun. (Real gravity isn't only size - Saturn ~1.1x,
+  Mars/Mercury ~0.4x, Moon ~0.17x Earth - use real numbers if you want.)
+  Moon 0.5x points | Earth normal | Mars chance an alien disturbs
+  Sun: disables all disturbances, ball burns + gets smaller, bigger energy drain
+  Venus: blurry, 1.5x points, 10% chance to hallucinate ON EACH KICK
+    (roll once per kick: love.math.random() < 0.1)
+    BLURRY = screen looks like bad eyesight (远视眼 / 老花眼 / 散光眼).
+    散光 (astigmatism) = smeared double image -> same family as hallucinate.
+    Cheap blur: draw everything onto a canvas, then draw the canvas a few
+    times slightly offset at low alpha. Keep it MILD - must still be playable.
+    HALLUCINATE = a fake 2nd chapteh drawn slightly off from the real one.
+    Safe play: stand so your head covers BOTH (catch with the edge of your
+    head). Counter card = bigger Player size. Code: draw the img twice, the
+    fake one at x + offset with NO hitbox.
+  Saturn: sometimes a moon crashes + dents the ground (lots of moons)
+  Neptune: bigger wind | Mercury: night = chance to go 0.97x slower,
+  day = more energy drain
+CODE NOTES: CLONE + TRIPLE + SPLIT SHOT all need chaptehs (and players) in
+  a LIST - build that once and all three get easier. Dents need the ground
+  to be pieces instead of one ground.y (big job, later).
+  PLANETS = the home for the difficulty dials (gravity, wind, energy drain)
+  -> they're LEVEL TYPES, picked between rounds.
+
+
+=== EVERY UPGRADE MUST FEEL SPECIAL (2026-11-10) ===
+No plain stat-ups (no "just +mult"). Plain = changes how MUCH, special =
+changes how you PLAY. Test: "after picking it, would I play differently?"
+Patterns: "X, but only when Y" / "X, and when Z happens, W" /
+  "good now, bad later" / reuse a mechanic in a new place.
+Examples: RUNNING SHOES (faster, can't stop instantly - reuses banana slip)
+  LEAD BASE (falls fast, bottom-band kicks count double)
+  COFFEE (never tired first 5 s of a round, then you crash)
+  PEACOCK FEATHER (more wind push, every wall flip = +1 point)
+Fewer but better: 10-15 special upgrades is enough for a first version.
+SKILL > LUCK checks (your rule): 1) you feel it on the FIRST kick
+  2) the downside is something you can get BETTER at (a new technique,
+  not a random punishment) 3) good and bad players get different results.
+  Luck = spice, not the meal.
+  MONKEY passes: its +jump height lets you JUMP OVER the peel - the upgrade
+  gives you the tool to beat its own downside (costs 25 energy per hop, and
+  bad timing can cost a kick). Peel just has to stay visible to react to.
+
+MONKEY PEEL (2026-11-10): step on peel -> roll once:
+  90% slippery 5 s (each A/D PRESS: 10% chance of a 2x speed skid)
+  10% screen flips 180 for 5 s (push/translate/rotate(math.pi)/pop)
+  Show the cause: visible peel, skid burst, goo drops while slippery.
+  UPDATE 2026-11-16 (simpler, your call): 90% = Ryoshu's x keeps sliding
+  + or - (annoying slide). MAX 5 peels on screen at once.
+
+MONKEY JUMP BOOST (2026-11-14): jumpboost = 1.1 on jump SPEED
+  -> height x1.21 (height grows with speed SQUARED: 1.1 x 1.1).
+  Playtest: noticeable but not obvious (gravity 1500 = short jumps,
+  normal jump ~163 px, boost adds ~35 px). Try 1.2 / 1.3 too.
+  Tune so a boosted jump kick REACHES the next band, and so it can
+  clear the banana peel comfortably.
+  TO DO (your picks):
+  - DUST: little particle burst under Ryoshu on a boosted jump
+    (same particle list idea as kickparticles)
+  - LAYER: monkey shown on Ryoshu (e.g. on his shoulder) when active,
+    drawn on top of Ryoshu as its own picture (see UPGRADES CHANGE
+    YOUR LOOK section)
+
+
+=== UPGRADES CHANGE YOUR LOOK (2026-11-09) ===
+Like Binding of Isaac. DON'T redraw Ryoshu per upgrade (13 frames x every
+upgrade x every combo = hundreds of sprites). Use LAYERS: each upgrade = ONE
+small add-on picture (hat, headband, glasses, shoes) drawn ON TOP of Ryoshu
+at an offset. Draw all owned add-ons after Ryoshu, in a fixed order.
+Draw add-ons on the same 83x58 canvas as Ryoshu so offsets line up.
+Facing left/right = draw it flipped (scale x = -1) or make a left+right pair.
+Chapteh upgrades change the CHAPTEH (more feathers, heavy base, broken one).
+Some upgrades show by themselves (size -> Ryoshu actually gets bigger).
+
+
+=== WHY THINGS ARE THE WAY THEY ARE ===
+Timer catch: the chapteh's airtime caps how fast you can kick
+  (~1 sec in the air = max ~30 kicks in 30 sec), so players could end up
+  just waiting. ENERGY fixes it: spamming jumps tires you out, so you
+  have to manage energy, like Balatro hands.
+Charged kick could count as 2-3 kicks, or go high enough to buy time
+  to get energy back.
+On timed levels, faster-falling chapteh = GOOD (more kicks fit in).
+  So slow-fall cards are a trap, and HEAVY can secretly be a combo.
+Banked kicks vs drop rule:
+  if a drop resets kickcount to 0 -> banked kicks are risky
+  if a drop just costs 3 seconds  -> banking is the safe choice
+Interest with no cap snowballs (100 coins = +11 per level), so it's capped.
+
+
+=== IDEAS WE TALKED ABOUT BUT DIDN'T PICK ===
+(kept in case you want them later)
+- SCORE = CHIPS x MULT instead of raw kickcount:
+    chips = points per kick (normal 10, charged = more)
+    mult  = +1 per kick in a row, bonus for wall bounce / big height
+    drop resets mult to 1
+- Bank SECONDS instead of kicks (+time next level = safety buffer)
+  If you ever use it: make banking slightly worse than cashing out
+  (8 sec left -> only +5 sec next level) so the shop still matters
+- Kicks without jumping, with jumps as a separate limited resource
+
+
+=== TRAILER (chapteh_trailer.html) ===
+Online link (private, share from the page's Share menu):
+  https://claude.ai/artifact/CkTnqCFGJoNEmePrCgU27P
+~37 sec loop, sound button, fullscreen button
+Scenes:
+  1. "ONE CHAPTEH. / DON'T LET IT DROP."
+  2. Kick rhythm -> counter to "Nice!" at 5
+  3. Wind -> hits wall -> wind flips
+  4. Charge (power1-3 faces) -> KICKPOWER 150 (5 sec max x 30)
+  5. Pick upgrade cards -> SYNERGY! (Split Shot + Second Wind)
+  6. 3 chaptehs chaos -> "BREAK THE RUN."
+  7. Title card + your PLAY button -> "PLAY NOW"
+Make an MP4: fullscreen + Win+Alt+R (PC), or screen record on phone
+Pixel font needs internet; offline it falls back to a plain font
+
+Stuff in the trailer the game doesn't have yet:
+  upgrade cards, screen shake, flash on big hits, particles,
+  counter pop, wind gauge on screen, more than one chapteh
+
+
+=== CLAUDE MOTION (side note) ===
+Anthropic's animation-video feature (beta, Oct 8 2026).
+Makes short animated MP4s from code, no real footage.
+Team/Enterprise plans only for now - not on your account.
+The trailer was made the same way by hand (animation code on a canvas).
+
+
+=== MERCY / HEALTH REWORK (2026-11-16) ===
+Problem: one drop = game over, runs last ~30 s, you die before you enjoy it.
+"Like playing on half a health in TBOI with no heart drops."
+Isaac idea: mistakes cost a PIECE of you, and you can win pieces back.
+
+DECIDED:
+  - Ryoshu has 3 hearts. Hearts = SAVE TOKENS.
+  - DANGER MOMENT: chapteh falls below 1/3 of Ryoshu's body -> time and
+    everything slows, camera focuses on the chapteh.
+    Press Q in that window = spend 1 heart, chapteh restarts.
+    Miss Q = WHOLE RUN ENDS ("you snooze you lose").
+    0 hearts left = no save possible (decide: instant death, or slow-mo
+    "you died" freeze).
+  - Danger tips: trigger once with a danger flag; y grows DOWN so "low" =
+    chapteh.y > Player.y + Player.h*2/3 (or use ground.y - always fair even
+    if Ryoshu jumps); slow-mo = timescale ~0.2; the Q window countdown uses
+    PLAIN dt (or 1 s lasts 5 s); Q only counts while danger is on.
+    Focus: real zoom = love.graphics.push/translate/scale/pop (new thing);
+    cheap version = dark see-through rectangle over everything, then draw
+    the chapteh again on top.
+  - hp carries across rounds; reset only on a new run (NOT in startround).
+  - Time is NOT a way to lose any more. Round ends when you hit the target.
+  - Timer counts UP and is only for the fast-clear bonus.
+  - Anything that adds/changes time comes from UPGRADES only.
+
+BUILD ORDER: 1) hearts  2) remove time-loss  3) playtest
+             4) one heal source  5) time upgrades
+
+Hearts tips:
+  Player.hp / Player.maxhp. Draw with a loop: for i = 1, Player.hp do ...
+  Heal never above max: math.min(Player.hp + 1, Player.maxhp)
+  Game over only when hp <= 0. After a drop, PUT THE CHAPTEH BACK IN THE AIR
+  or the drop fires again every frame.
+
+HEAL SOURCES (heart drops) - pick one to start:
+  - Streak heal: 15 kicks in a row without dropping = +1/2 heart (easiest)
+  - Heart pickup: a heart floats down, kick the chapteh into it / walk into it
+  - Heart cards: +1 heart / full heal (power OR health choice at the pick)
+  - Round clear bonus: beat the target by a lot = +1/2 heart
+  Peel slip stays heart-free (the slide is already the punishment).
+
+=== TIME UPGRADES ===
+PAR = a target time per round. Clear under par = FAST CLEAR bonus
+(coins or +1/2 heart). Show par on screen. At round end: if t < par then bonus.
+
+1. FAST-CLEAR WINDOW +3s: par 15 -> 18. No survival help = a greed card.
+   No downside on its own; the cost is the cards you DIDN'T pick
+   (opportunity cost). Good players already clear in ~9 s -> wasted pick.
+   Slower players (16 s) -> every round becomes a bonus round.
+2. SLOW-MO: chapteh (+ wind) at half speed for 3 s.
+   Auto version = triggers after losing a heart (mercy, like Isaac's
+   invincibility flash). Key version = press it, 20 s cooldown (skill).
+   THE CLOCK SLOWS TOO (your idea) - otherwise slow-mo means fewer kicks per
+   second and you'd lose fast-clear for using it. Ryoshu does NOT slow down ->
+   combo with fast-clear.
+   Hint: timescale variable (1 normal, 0.5 slow). Chapteh + clock use
+   dt * timescale. Ryoshu uses plain dt. The 3 s slow-mo countdown itself
+   uses plain dt (or it lasts 6 s).
+3. TIME BANK: seconds under par get saved: bank = bank + (par - t).
+   Carries across rounds, spend at the card pick:
+   10 s = reroll cards, 20 s = heal 1 heart. Reset on new run.
+(CLUTCH SAVE scrapped 2026-11-16 - the slow-mo Q window is a BUILT-IN
+ feature now, not a card.)
+Build first: fast-clear (par) -> time bank -> slow-mo.
+
+=== DIFFICULTY CURVE (other ideas, not decided) ===
+  - Round 1-2 almost unloseable: low target, no wind, lower gravity.
+  - Tiny target steps early (5, 7, 10...), bigger later.
+  - Longer Q window in early rounds, then it shrinks.
+  - Get to the first upgrade pick within ~20 s.
+  - Use timeminigame.round as the difficulty dial.
+  Test: play 5 runs, note WHAT kills you each time.
+
+=== "ONE MORE RUN" IDEAS (later) ===
+  - Game over shows "Round 7 - Best: Round 9" (cheap, do this one).
+  - Revive once per run (free, or costs coins).
+  - Meta upgrades: coins kept after death, spent on the title screen
+    (+1 starting heart, longer Q window, extra card choice, skins).
+    Keep in its own table: save = {coins = 0, best = 0}. Not reset on
+    game over. love.filesystem.write/read to keep it after closing (later).
+
+=== SURVIVAL (other ideas, not decided) ===
+  - Survival MODE: no timer, 3 drops, score = how long you last,
+    harder every 10-15 s (wind, gravity, faster peels; peel wait never
+    below a minimum).
+  - Survival ROUND every 5th round = the boss (last 30 s, bonus pick).
